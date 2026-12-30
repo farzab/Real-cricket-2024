@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Broadcast Cricket 2026 — All-in-One Edition</title>
+  <style>
+    :root {
+      --bg: #05090f;
+      --panel: #0c1622;
+      --panel-2: #142437;
+      --accent: #19c37d;
+      --gold: #f5b700;
+      --text: #eef4fa;
+      --muted: #9fb0c2;
+      --border: rgba(255, 255, 255, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body {
+      background: radial-gradient(circle at 50% 0%, #17304b, var(--bg) 72%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      gap: 8px;
+    }
+    .rotate-hint {
+      display: none;
+      width: 100%;
+      max-width: 1200px;
+      background: rgba(245, 183, 0, 0.14);
+      border: 1px solid rgba(245, 183, 0, 0.45);
+      color: var(--gold);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.84rem;
+      text-align: center;
+    }
+    @media (orientation: portrait) and (max-width: 820px) { .rotate-hint { display: block; } }
+    .shell {
+      width: 100%;
+      max-width: 1200px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+    .hud {
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { font-weight: 800; letter-spacing: 0.5px; display: flex; align-items: center; gap: 8px; }
+    .badge {
+      background: rgba(25, 195, 125, 0.16);
+      color: var(--accent);
+      border: 1px solid rgba(25, 195, 125, 0.4);
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    select, button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.83rem;
+      cursor: pointer;
+      min-height: 34px;
+    }
+    button.primary {
+      background: linear-gradient(135deg, #19c37d, #0e9f6e);
+      border: none;
+      color: #06130d;
+      font-weight: 700;
+    }
+    .viewport {
+      width: 100%;
+      aspect-ratio: 16 / 7.4;
+      min-height: 260px;
+      position: relative;
+      background: #050b13;
+      overflow: hidden;
+    }
+    #sceneMount, #fallbackCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #fallbackCanvas { display: none; }
+    .tv-bug {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(5, 10, 17, 0.86);
+      border-left: 4px solid var(--gold);
+      padding: 7px 12px;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      pointer-events: none;
+      z-index: 6;
+    }
+    .intro {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(25, 195, 125, 0.2), transparent 55%),
+        linear-gradient(180deg, rgba(6, 12, 20, 0.9), rgba(5, 9, 15, 0.98));
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      z-index: 20;
+      padding: 14px;
+      text-align: center;
+    }
+    .intro.hidden { display: none; }
+    .intro h1 { font-size: clamp(1.15rem, 2.8vw, 2.15rem); color: var(--gold); font-weight: 900; }
+    .intro p { color: var(--muted); font-size: 0.84rem; max-width: 620px; }
+    .players-lineup { display: flex; gap: 16px; align-items: flex-end; justify-content: center; }
+    .cricketer-svg { width: 96px; height: 70px; }
+    .intro-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .ticker {
+      padding: 9px 14px;
+      text-align: center;
+      color: var(--gold);
+      background: rgba(7, 13, 20, 0.92);
+      border-top: 1px solid var(--border);
+      font-size: 0.92rem;
+      min-height: 38px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(140px, 1fr));
+      gap: 8px;
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      font-size: 0.86rem;
+    }
+    @media (max-width: 700px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+    .lbl { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; }
+    .val { font-weight: 700; font-size: 1rem; margin-top: 2px; }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 10px 14px 12px;
+      justify-content: center;
+      border-top: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="rotate-hint">Best broadcast view ke liye phone ko landscape mode mein ghuma lein.</div>
+
+  <div class="shell">
+    <div class="hud">
+      <div class="brand">
+        <span>BROADCAST CRICKET 2026</span>
+        <span class="badge" id="modeBadge">CT</span>
+      </div>
+      <div class="controls">
+        <select id="tournamentSelect">
+          <option value="CT">Champions Trophy</option>
+          <option value="T20WC">T20 World Cup</option>
+          <option value="ODIWC">ODI World Cup</option>
+          <option value="CAREER">Career Mode</option>
+        </select>
+        <select id="difficultySelect">
+          <option value="easy">Easy</option>
+          <option value="medium" selected>Medium</option>
+          <option value="hard">Hard</option>
+        </select>
+        <select id="teamSelect"></select>
+        <select id="oppSelect"></select>
+        <button id="camBtn" type="button">Cam: Broadcast</button>
+        <button id="sfxBtn" type="button">SFX: ON</button>
+        <button id="voiceBtn" type="button">Voice: OFF</button>
+        <button id="introBtn" type="button">Intro</button>
+        <button class="primary" id="startBtn" type="button">Start Match</button>
+      </div>
+    </div>
+
+    <div class="viewport">
+      <div class="tv-bug" id="tvBug">IND 0/0 · Ov 0.0</div>
+      <div class="intro" id="intro">
+        <svg width="74" height="74" viewBox="0 0 120 120" fill="none">
+          <circle cx="60" cy="60" r="54" fill="#0d1b2a" stroke="#f5b700" stroke-width="4"/>
+          <path d="M35 82 L84 34" stroke="#eef4fa" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="76" cy="72" r="11" fill="#b91c1c"/>
+          <text x="60" y="103" text-anchor="middle" fill="#f5b700" font-size="11" font-weight="800">CRICKET</text>
+        </svg>
+        <h1>WORLD BROADCAST CRICKET 2026</h1>
+        <p>3D WebGL + 2D Fallback · Broadcast/Slip/Aerial Cams · Country Kits · Career Mode · Non-Repeating Hindi Commentary & SFX</p>
+        <div class="players-lineup">
+          <svg class="cricketer-svg" viewBox="0 0 140 100" fill="none">
+            <circle cx="48" cy="24" r="9" fill="#eef4fa"/>
+            <path d="M35 86 L42 40 L58 40 L63 86" fill="#1d5fd6"/>
+            <path d="M56 46 L98 28" stroke="#f5b700" stroke-width="6" stroke-linecap="round"/>
+          </svg>
+          <svg class="cricketer-svg" viewBox="0 0 140 100" fill="none">
+            <circle cx="76" cy="20" r="9" fill="#eef4fa"/>
+            <path d="M64 86 L70 36 L86 36 L94 86" fill="#19c37d"/>
+            <path d="M72 38 L44 16" stroke="#eef4fa" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="38" cy="14" r="5" fill="#dc2626"/>
+          </svg>
+        </div>
+        <div class="intro-actions">
+          <button class="primary" id="enterBtn" type="button">Enter Stadium & Start</button>
+          <button id="skipBtn" type="button">Skip Intro</button>
+        </div>
+      </div>
+      <div id="sceneMount"></div>
+      <canvas id="fallbackCanvas" width="1280" height="560"></canvas>
+    </div>
+
+    <div class="ticker" id="ticker">टूर्नामेंट, लेवल और टीमें चुनें, फिर Start Match दबाएं।</div>
+
+    <div class="stats">
+      <div><div class="lbl">Match Score</div><div class="val" id="scoreVal">IND 0/0 (0.0/5)</div></div>
+      <div><div class="lbl">Target / Stage</div><div class="val" id="stageVal">CT · vs AUS</div></div>
+      <div><div class="lbl">Career XP & Caps</div><div class="val" id="careerVal">0 XP · 0 Caps · 0 🏆</div></div>
+      <div><div class="lbl">Batter / Kit</div><div class="val" id="kitVal">India · Opener #1</div></div>
+    </div>
+
+    <div class="actions">
+      <button id="bowlBtn" type="button">Bowl (Space)</button>
+      <button class="primary" type="button" data-shot="defend">Defend (A)</button>
+      <button class="primary" type="button" data-shot="drive">Cover Drive (S)</button>
+      <button class="primary" type="button" data-shot="pull">Loft / Pull (D)</button>
+      <button id="resetBtn" type="button">Reset Career</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+    const TEAMS = {
+      IND: { name: "India", primary: 0x1d5fd6, css: "#1d5fd6", overs: { CT: 5, T20WC: 3, ODIWC: 5, CAREER: 4 } },
+      AUS: { name: "Australia", primary: 0xf5c400, css: "#f5c400", overs: { CT: 5, T20WC: 3, ODIWC: 5, CAREER: 4 } },
+      PAK: { name: "Pakistan", primary: 0x15803d, css: "#15803d", overs: { CT: 5, T20WC: 3, ODIWC: 5, CAREER: 4 } },
+      ENG: { name: "England", primary: 0x1e3a8a, css: "#1e3a8a", overs: { CT: 5, T20WC: 3, ODIWC: 5, CAREER: 4 } },
+      SA:  { name: "South Africa", primary: 0x047857, css: "#047857", overs: { CT: 5, T20WC: 3, ODIWC: 5, CAREER: 4 } },
+      NZ:  { name: "New Zealand", primary: 0x111827, css: "#111827", overs: { CT: 5, T20WC: 3, ODIWC: 5, CAREER: 4 } },
+      SL:  { name: "Sri Lanka", primary: 0x1d4ed8, css: "#1d4ed8", overs: { CT: 5, T20WC: 3, ODIWC: 5, CAREER: 4 } },
+      AFG: { name: "Afghanistan", primary: 0x0284c7, css: "#0284c7", overs: { CT: 5, T20WC: 3, ODIWC: 5, CAREER: 4 } }
+    };
+    const ROSTER = ["Opener #1","Opener #2","Top Order #3","Anchor #4","Finisher #5","All-Rounder #6","Keeper #7","Spin #8","Pace #9","Pace #10","Tail #11"];
+    const BALL_HI = [
+      "पहली गेंद — गेंदबाज़ का लय भरा रन-अप, क्रीज़ पर पूरी निगाहें।",
+      "दूसरी गेंद — हल्की स्विंग के साथ गुड लेंथ पर गिरती हुई।",
+      "तीसरी गेंद — तेज़ रफ़्तार बाउंसर, बल्लेबाज़ को संभलना होगा।",
+      "चौथी गेंद — ऑफ स्टंप के बाहर सटीक लाइन, दबाव बढ़ता हुआ।",
+      "पाँचवीं गेंद — धीमी गति की कटर, टाइमिंग का इम्तिहान।",
+      "छठी गेंद — ओवर की आख़िरी गेंद, फ़ील्डिंग टाइट।"
+    ];
+    const SHOT_HI = {
+      SIX: ["गगनचुंबी छक्का! गेंद सीधा स्टैंड्स में।", "लॉफ्टेड पुल और छक्का!"],
+      FOUR: ["शानदार कवर ड्राइव! चार रन।", "गैप में बेहतरीन प्लेसमेंट, चौका।"],
+      RUN2: ["तेज़ रनिंग, दो रन पूरे।"],
+      RUN1: ["सिंगल के साथ स्ट्राइक रोटेट।"],
+      DEFEND: ["ठोस डिफ़ेंस, सुरक्षित ब्लॉक।"],
+      DOT: ["डॉट बॉल, दबाव बरक़रार।"],
+      OUT: ["बड़ा झटका! विकेट का पतन।"]
+    };
+    const DIFF = {
+      easy:   { speed: 0.022, window: 0.24, outChance: 0.14, xp: 1.0 },
+      medium: { speed: 0.032, window: 0.17, outChance: 0.24, xp: 1.4 },
+      hard:   { speed: 0.044, window: 0.12, outChance: 0.36, xp: 2.0 }
+    };
+
+    const teamSelect = document.getElementById("teamSelect");
+    const oppSelect = document.getElementById("oppSelect");
+    const tourSelect = document.getElementById("tournamentSelect");
+    const diffSelect = document.getElementById("difficultySelect");
+    const intro = document.getElementById("intro");
+    Object.entries(TEAMS).forEach(([k, v]) => {
+      teamSelect.add(new Option(`${v.name} (${k})`, k));
+      oppSelect.add(new Option(`${v.name} (${k})`, k));
+    });
+    teamSelect.value = "IND"; oppSelect.value = "AUS";
+
+    let career = { xp: 0, caps: 0, trophies: 0 };
+    try { career = JSON.parse(localStorage.getItem("wc_all_career") || '{"xp":0,"caps":0,"trophies":0}'); } catch (_) {}
+
+    let voice = false, sfx = true, camMode = 0, audioCtx = null;
+    const used = new Set();
+    let match = { active: false, phase: "idle", runs: 0, wkts: 0, balls: 0, maxBalls: 30, target: 40, t: 0, swing: 0, hitDir: 0, result: "", flash: 0 };
+
+    function playSfx(kind) {
+      if (!sfx) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = kind === "crowd" ? "sawtooth" : "triangle";
+        const now = audioCtx.currentTime;
+        osc.frequency.setValueAtTime(kind === "six" ? 520 : kind === "out" ? 130 : 260, now);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + (kind === "crowd" ? 0.55 : 0.16));
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + (kind === "crowd" ? 0.55 : 0.16));
+      } catch (_) {}
+    }
+
+    function speak(text) {
+      if (!voice || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = "hi-IN";
+      window.speechSynthesis.speak(u);
+    }
+
+    function setTicker(msg, doSpeak = false) {
+      document.getElementById("ticker").textContent = msg;
+      if (doSpeak) speak(msg);
+    }
+
+    function pickUnique(pool) {
+      const free = pool.filter(x => !used.has(x));
+      const arr = free.length ? free : pool;
+      const line = arr[Math.floor(Math.random() * arr.length)];
+      used.add(line);
+      return line;
+    }
+
+    // Three.js 3D setup with automatic 2D Canvas fallback
+    const mount = document.getElementById("sceneMount");
+    const fbCanvas = document.getElementById("fallbackCanvas");
+    const fbCtx = fbCanvas.getContext("2d");
+    let use3D = false, scene, camera, renderer, ball, batPivot, bowlerMesh, batterMesh;
+
+    try {
+      if (window.THREE && mount.clientWidth > 0) {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x06101c);
+        scene.fog = new THREE.FogExp2(0x06101c, 0.012);
+        camera = new THREE.PerspectiveCamera(48, mount.clientWidth / Math.max(1, mount.clientHeight), 0.1, 220);
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(mount.clientWidth, mount.clientHeight);
+        mount.appendChild(renderer.domElement);
+
+        scene.add(new THREE.AmbientLight(0x8fb3d9, 0.7));
+        const flood = new THREE.DirectionalLight(0xfff5db, 1.8);
+        flood.position.set(18, 34, 14);
+        scene.add(flood);
+
+        const turf = new THREE.Mesh(new THREE.CircleGeometry(48, 64), new THREE.MeshStandardMaterial({ color: 0x135433, roughness: 0.85 }));
+        turf.rotation.x = -Math.PI / 2;
+        scene.add(turf);
+
+        const pitch = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.08, 22), new THREE.MeshStandardMaterial({ color: 0xc9b07a }));
+        pitch.position.y = 0.04;
+        scene.add(pitch);
+
+        bowlerMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 1.1, 4, 8), new THREE.MeshStandardMaterial({ color: TEAMS.AUS.primary }));
+        bowlerMesh.position.set(0, 0.95, -11.5);
+        scene.add(bowlerMesh);
+
+        batterMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 1.15, 4, 8), new THREE.MeshStandardMaterial({ color: TEAMS.IND.primary }));
+        batterMesh.position.set(0.9, 1.0, 10.6);
+        scene.add(batterMesh);
+
+        batPivot = new THREE.Group();
+        batPivot.position.set(0.55, 1.15, 10.3);
+        const bat = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.1, 0.06), new THREE.MeshStandardMaterial({ color: 0xd9a05b }));
+        bat.position.y = -0.45;
+        batPivot.add(bat);
+        scene.add(batPivot);
+
+        ball = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), new THREE.MeshStandardMaterial({ color: 0xb91c1c }));
+        ball.position.set(0, 1.5, -10.5);
+        scene.add(ball);
+        use3D = true;
+
+        window.addEventListener("resize", () => {
+          camera.aspect = mount.clientWidth / Math.max(1, mount.clientHeight);
+          camera.updateProjectionMatrix();
+          renderer.setSize(mount.clientWidth, mount.clientHeight);
+        });
+      }
+    } catch (_) { use3D = false; }
+    if (!use3D) { mount.style.display = "none"; fbCanvas.style.display = "block"; }
+
+    function syncKits() {
+      const t = TEAMS[teamSelect.value] || TEAMS.IND;
+      const o = TEAMS[oppSelect.value] || TEAMS.AUS;
+      if (use3D) { batterMesh.material.color.setHex(t.primary); bowlerMesh.material.color.setHex(o.primary); }
+    }
+
+    function updateHUD() {
+      const tCode = teamSelect.value || "IND";
+      const oCode = oppSelect.value || "AUS";
+      const tour = tourSelect.value || "CT";
+      const ov = `${Math.floor(match.balls / 6)}.${match.balls % 6}`;
+      const maxOv = Math.floor(match.maxBalls / 6);
+      document.getElementById("tvBug").textContent = `${tCode} ${match.runs}/${match.wkts} · Ov ${ov}`;
+      document.getElementById("scoreVal").textContent = `${tCode} ${match.runs}/${match.wkts} (${ov}/${maxOv})`;
+      document.getElementById("stageVal").textContent = `${tour} · Target ${match.target} vs ${oCode}`;
+      document.getElementById("careerVal").textContent = `${career.xp} XP · ${career.caps} Caps · ${career.trophies} 🏆`;
+      document.getElementById("kitVal").textContent = `${TEAMS[tCode].name} · ${ROSTER[match.wkts % 11]}`;
+      document.getElementById("modeBadge").textContent = tour;
+      syncKits();
+    }
+
+    function saveCareer() {
+      try { localStorage.setItem("wc_all_career", JSON.stringify(career)); } catch (_) {}
+      updateHUD();
+    }
+
+    function startMatch() {
+      intro.classList.add("hidden");
+      used.clear();
+      const tour = tourSelect.value || "CT";
+      const diff = diffSelect.value || "medium";
+      const ov = (TEAMS[teamSelect.value] || TEAMS.IND).overs[tour] || 4;
+      match = { active: true, phase: "idle", runs: 0, wkts: 0, balls: 0, maxBalls: ov * 6, target: Math.floor(ov * (diff === "hard" ? 9.5 : diff === "medium" ? 8.2 : 7.0)), t: 0, swing: 0, hitDir: 0, result: "", flash: 0 };
+      if (tour === "CAREER") career.caps += 1;
+      saveCareer();
+      setTicker(`${tour} मैच शुरू! Bowl दबाएं — ${ov} ओवर में ${match.target} रन चाहिए।`, true);
+    }
+
+    function bowl() {
+      if (!match.active) startMatch();
+      if (match.phase !== "idle") return;
+      match.phase = "bowling"; match.t = 0; match.swing = (Math.random() - 0.5) * 0.9; match.hitDir = 0;
+      playSfx("bowl");
+      setTicker(BALL_HI[match.balls % BALL_HI.length], true);
+    }
+
+    function hit(type) {
+      if (!match.active) return;
+      if (match.phase === "idle") { bowl(); return; }
+      const d = DIFF[diffSelect.value] || DIFF.medium;
+      const err = Math.abs(match.t - 0.78);
+      let runs = 0, out = false, bucket = "DOT";
+      if (err <= d.window * 0.45) { runs = type === "pull" ? 6 : 4; bucket = runs === 6 ? "SIX" : "FOUR"; match.hitDir = type === "pull" ? -1 : 1; }
+      else if (err <= d.window) { runs = type === "defend" ? 1 : 2; bucket = runs === 1 ? "RUN1" : "RUN2"; match.hitDir = 0.4; }
+      else if (type === "defend") { bucket = "DEFEND"; }
+      else if (Math.random() < d.outChance) { out = true; bucket = "OUT"; }
+
+      match.runs += runs;
+      if (out) match.wkts += 1;
+      match.balls += 1;
+      match.phase = "hit";
+      match.result = out ? "OUT! 🎯" : runs ? `${runs} RUNS` : bucket;
+      match.flash = 45;
+      if (batPivot) batPivot.rotation.z = -1.2;
+      playSfx(runs === 6 ? "six" : out ? "out" : "crowd");
+      career.xp += Math.round((runs * 10 + (out ? 0 : 15)) * d.xp);
+
+      const line = pickUnique(SHOT_HI[bucket]);
+      if (match.runs >= match.target || match.balls >= match.maxBalls || match.wkts >= 10) {
+        match.active = false; match.phase = "done";
+        if (match.runs >= match.target) { career.trophies += 1; career.xp += 120; }
+     
